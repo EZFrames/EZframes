@@ -8,7 +8,8 @@ import { ABI } from "~~/constants";
 import Analytics from "~~/model/analytics";
 import { getFrameAtServer } from "~~/services/frames";
 import { Frame } from "~~/types/commontypes";
-import { makeFrogFrame, parseHtmlToJsxNode } from "~~/utils/general";
+import { makeFrogFrame } from "~~/utils/general";
+import { parseHtmlToJsxNode } from "~~/utils/htmlHelpers";
 
 const app = new Frog({
   basePath: "/api/frog",
@@ -16,6 +17,35 @@ const app = new Frog({
   headers: {
     "Cache-Control": "no-store, must-revalidate", // Ensures no caching
     cache: "no-store", // For any additional cache headers
+  },
+  imageOptions: {
+    /* Other default options */
+    fonts: [
+      {
+        name: "Open Sans",
+        weight: 400,
+        source: "google",
+      },
+      {
+        name: "Open Sans",
+        weight: 700,
+        source: "google",
+      },
+      {
+        name: "Madimi One",
+        source: "google",
+      },
+      {
+        name: "Inter",
+        source: "google",
+        weight: 400,
+      },
+      {
+        name: "Inter",
+        source: "google",
+        weight: 700,
+      },
+    ],
   },
 });
 
@@ -42,10 +72,10 @@ app.frame(`/:journeyId/:frameId`, async c => {
     throw new Error("Invalid journey or frame ID");
   }
   const [, journeyId, frameId] = match;
+  console.log("frameId", frameId, journeyId);
   if (c.req.method === "POST") {
     storeAnalytics(c.frameData as FrameData, journeyId, frameId, "submit-frame");
   }
-  // await storeAnalytics(c.frameData as FrameData, journeyId, frameId[1], "render-frame");
   const data: Frame = await getFrameAtServer(frameId);
   const frame = makeFrogFrame(data.frameJson);
   const intents = frame.intents.map((intent: any) => {
@@ -77,6 +107,7 @@ app.frame(`/:journeyId/:frameId`, async c => {
   return c.res({
     headers: {
       "Cache-Control": "max-age=0",
+      "cache-control": "max-age=0",
     },
     image: image as string,
     intents,
@@ -90,12 +121,12 @@ app.transaction("/:journeyId/:frameId/send-ether", async c => {
     throw new Error("Invalid journey or frame ID");
   }
   const [, journeyId, frameId] = match;
-  const value = c.frameData?.inputText !== "" ? parseEther(c.frameData?.inputText as string) : parseEther("1");
+
   storeAnalytics(c.frameData as FrameData, journeyId, frameId, "send-ether");
   return c.send({
     chainId: "eip155:10",
     to: "0xd2135CfB216b74109775236E36d4b433F1DF507B",
-    value: value,
+    value: parseEther(c.frameData?.inputText?.trim() || "1"),
   });
 });
 
@@ -127,13 +158,13 @@ app.image("/:journeyId/:frameId/img", async c => {
   const [, , frameId] = match;
   const data: Frame = await getFrameAtServer(frameId);
   const frame = makeFrogFrame(data.frameJson);
-
   const parsedHTML = parseHtmlToJsxNode(frame.image.content as string);
-
   return c.res({
     headers: {
       "Cache-Control": "max-age=0",
+      "cache-control": "max-age=0",
     },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     image: parsedHTML as any,
   });
 });

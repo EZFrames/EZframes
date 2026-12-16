@@ -1,67 +1,31 @@
 import { APP_URL } from "~~/constants";
-import { ITransactionSchema } from "~~/model/transaction";
+import type { TransactionConfig } from "~~/model/transaction";
 
-export const getTxById = async (id: string) => {
-  try {
-    const response = await fetch(`/api/transactions/${id}`);
-    if (!response.ok) {
-      throw new Error("Fetching transaction by ID failed");
-    }
-    const data = await response.json();
-    return data;
-  } catch (error: any) {
-    console.log(error);
-    throw new Error(error.message);
-  }
-};
+async function fetchTx(url: string): Promise<TransactionConfig | null> {
+  const response = await fetch(url);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Fetching transaction by frame ID failed");
+  return response.json();
+}
 
-export const getTxAtServer = async (id: string) => {
-  try {
-    const response = await fetch(`${APP_URL}/api/transactions/${id}`);
-    if (!response.ok) {
-      throw new Error("Fetching transaction by ID failed");
-    }
-    const data = await response.json();
-    return data;
-  } catch (error: any) {
-    console.log(error);
-    throw new Error(error.message);
-  }
-};
+export const getTxById = (frameId: string) => fetchTx(`/api/transactions/${frameId}`);
 
-export const createTx = async (txConfig: Omit<ITransactionSchema, "_id">) => {
-  try {
-    const response = await fetch(`/api/transactions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(txConfig),
-    });
-    if (!response.ok) {
-      throw new Error("Network response was not ok");
-    }
-    return response.json();
-  } catch (error: any) {
-    throw new Error(error.message);
-  }
-};
+export const getTxAtServer = (frameId: string) => fetchTx(`${APP_URL}/api/transactions/${frameId}`);
 
-export const saveFrame = async (txConfig: ITransactionSchema) => {
-  try {
-    const response = await fetch(`/api/frame/${txConfig._id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(txConfig),
-    });
-    if (!response.ok) {
-      throw new Error("Network response was not ok");
-    }
-    return response.json();
-  } catch (error: any) {
-    console.error(error);
-    throw new Error(error.message);
-  }
-};
+async function writeTx(method: "POST" | "PUT", config: TransactionConfig): Promise<TransactionConfig> {
+  const url = method === "POST" ? "/api/transactions" : `/api/transactions/${config.frameId}`;
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+  if (!response.ok) throw new Error("Saving transaction failed");
+  const result = await response.json();
+  if (method === "POST") return result;
+  // The PUT endpoint returns a MongoDB update result, not the transaction.
+  if (!result.matchedCount) throw new Error("Transaction not found");
+  return config;
+}
+
+export const createTx = (config: TransactionConfig) => writeTx("POST", config);
+export const updateTx = (config: TransactionConfig) => writeTx("PUT", config);

@@ -2,13 +2,45 @@ import { FrameMetadataType } from "@coinbase/onchainkit";
 import { Abi } from "viem";
 import { InternalFrameJSON } from "~~/types/commontypes";
 
-export const APP_URL = "http://localhost:3000";
+export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
 export const ENZYME_API_KEY = process.env.ENZYME_API_KEY;
+
+export const INITIAL_FRAME: InternalFrameJSON = {
+  image: {
+    type: "html",
+    content: `<div style="font-size:72px;font-weight:700;font-family:Inter;text-align:center;margin-bottom:20px;display:flex">New Frame</div>`,
+  },
+  intents: [
+    {
+      type: "Button.Link",
+      props: {
+        href: "https://ezframes.xyz",
+      },
+      content: "Redirect Button",
+    },
+    {
+      type: "Button.Transaction",
+      props: {
+        value: "mango",
+      },
+      content: "Transaction Button",
+    },
+    {
+      type: "Button",
+      props: {
+        action: "post",
+      },
+      content: "Link Button",
+    },
+  ],
+};
+
 export const txFrame = {
   buttons: [
     {
       action: "tx",
       label: "purchase",
+
       postUrl: `${APP_URL}/api/orchestrator/1`,
       target: "",
     },
@@ -38,54 +70,34 @@ export const emailFrame = {
   },
 } as FrameMetadataType;
 
-export const DEFAULT_FRAME = {
-  image: `<div style={{ color: 'black',height:'300px',width:'300px', display: 'flex', fontSize: 60 }}> Select your fruit! </div>`,
-  intents: `[
-    <Button value="apple"> Apple </Button>,
-    <Button value="banana"> Banana </Button>,
-    <Button value="mango"> Mango </Button>
-  ]`,
-};
-
-export const TRIAL_FRAME: InternalFrameJSON = {
-  image: {
-    type: "html",
-    style: {
-      backgroundColor: "white",
-      borderRadius: "10px",
-      border: "1px solid #ccc",
-      color: "black",
-      display: "flex",
-      justifyContent: "center",
-      fontSize: 60,
-      textAlign: "center",
-    },
-    content: `Select your fruit!`,
-  },
-  intents: [
+export const DEFAULT_FRAME: FrameMetadataType = {
+  buttons: [
     {
-      type: "Button",
-      props: {
-        value: "apple",
-      },
-      content: "DIDNT ASKKKK",
+      action: "post",
+      target: "http://localhost:3000/api/orchestrator/1",
+      label: "Easy",
     },
     {
-      type: "Button.Link",
-      props: {
-        href: "https://google.com",
-      },
-      content: "Google",
+      action: "link",
+      label: "Frame",
+      target: "https://onchainkit.xyz",
     },
     {
-      type: "Button.Transaction",
-      props: {
-        value: "mango",
-      },
-      content: "Mango",
+      action: "post_redirect",
+      label: "Creation",
     },
-    { type: "TextInput", props: { placeholder: "Enter your favourite fruit" } },
   ],
+  image: {
+    src: "https://placehold.co/600x400",
+  },
+  state: {
+    time: "2024-06-28T16:14:14.986Z",
+    journey_id: "1",
+    frame_id: "2",
+  },
+  input: {
+    text: "Type here",
+  },
 };
 
 export const ABI: Abi = [
@@ -93,78 +105,30 @@ export const ABI: Abi = [
     inputs: [
       {
         internalType: "address",
-        name: "spender",
+        name: "to",
         type: "address",
       },
       {
         internalType: "uint256",
-        name: "value",
+        name: "tokenId",
         type: "uint256",
       },
     ],
     name: "approve",
-    outputs: [
-      {
-        internalType: "bool",
-        name: "",
-        type: "bool",
-      },
-    ],
+    outputs: [],
     stateMutability: "nonpayable",
     type: "function",
   },
   {
-    inputs: [],
+    inputs: [
+      {
+        internalType: "string",
+        name: "_baseTokenURI",
+        type: "string",
+      },
+    ],
     stateMutability: "nonpayable",
     type: "constructor",
-  },
-  {
-    inputs: [],
-    name: "ECDSAInvalidSignature",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "uint256",
-        name: "length",
-        type: "uint256",
-      },
-    ],
-    name: "ECDSAInvalidSignatureLength",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "bytes32",
-        name: "s",
-        type: "bytes32",
-      },
-    ],
-    name: "ECDSAInvalidSignatureS",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "address",
-        name: "spender",
-        type: "address",
-      },
-      {
-        internalType: "uint256",
-        name: "allowance",
-        type: "uint256",
-      },
-      {
-        internalType: "uint256",
-        name: "needed",
-        type: "uint256",
-      },
-    ],
-    name: "ERC20InsufficientAllowance",
-    type: "error",
   },
   {
     inputs: [
@@ -175,16 +139,32 @@ export const ABI: Abi = [
       },
       {
         internalType: "uint256",
-        name: "balance",
+        name: "tokenId",
         type: "uint256",
       },
       {
+        internalType: "address",
+        name: "owner",
+        type: "address",
+      },
+    ],
+    name: "ERC721IncorrectOwner",
+    type: "error",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "operator",
+        type: "address",
+      },
+      {
         internalType: "uint256",
-        name: "needed",
+        name: "tokenId",
         type: "uint256",
       },
     ],
-    name: "ERC20InsufficientBalance",
+    name: "ERC721InsufficientApproval",
     type: "error",
   },
   {
@@ -195,7 +175,29 @@ export const ABI: Abi = [
         type: "address",
       },
     ],
-    name: "ERC20InvalidApprover",
+    name: "ERC721InvalidApprover",
+    type: "error",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "operator",
+        type: "address",
+      },
+    ],
+    name: "ERC721InvalidOperator",
+    type: "error",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "owner",
+        type: "address",
+      },
+    ],
+    name: "ERC721InvalidOwner",
     type: "error",
   },
   {
@@ -206,7 +208,7 @@ export const ABI: Abi = [
         type: "address",
       },
     ],
-    name: "ERC20InvalidReceiver",
+    name: "ERC721InvalidReceiver",
     type: "error",
   },
   {
@@ -217,77 +219,18 @@ export const ABI: Abi = [
         type: "address",
       },
     ],
-    name: "ERC20InvalidSender",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "address",
-        name: "spender",
-        type: "address",
-      },
-    ],
-    name: "ERC20InvalidSpender",
+    name: "ERC721InvalidSender",
     type: "error",
   },
   {
     inputs: [
       {
         internalType: "uint256",
-        name: "deadline",
+        name: "tokenId",
         type: "uint256",
       },
     ],
-    name: "ERC2612ExpiredSignature",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "address",
-        name: "signer",
-        type: "address",
-      },
-      {
-        internalType: "address",
-        name: "owner",
-        type: "address",
-      },
-    ],
-    name: "ERC2612InvalidSigner",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "address",
-        name: "account",
-        type: "address",
-      },
-      {
-        internalType: "uint256",
-        name: "currentNonce",
-        type: "uint256",
-      },
-    ],
-    name: "InvalidAccountNonce",
-    type: "error",
-  },
-  {
-    inputs: [],
-    name: "InvalidShortString",
-    type: "error",
-  },
-  {
-    inputs: [
-      {
-        internalType: "string",
-        name: "str",
-        type: "string",
-      },
-    ],
-    name: "StringTooLong",
+    name: "ERC721NonexistentToken",
     type: "error",
   },
   {
@@ -302,13 +245,13 @@ export const ABI: Abi = [
       {
         indexed: true,
         internalType: "address",
-        name: "spender",
+        name: "approved",
         type: "address",
       },
       {
-        indexed: false,
+        indexed: true,
         internalType: "uint256",
-        name: "value",
+        name: "tokenId",
         type: "uint256",
       },
     ],
@@ -317,104 +260,81 @@ export const ABI: Abi = [
   },
   {
     anonymous: false,
-    inputs: [],
-    name: "EIP712DomainChanged",
-    type: "event",
-  },
-  {
     inputs: [
       {
-        internalType: "address",
-        name: "to",
-        type: "address",
-      },
-      {
-        internalType: "uint256",
-        name: "amount",
-        type: "uint256",
-      },
-    ],
-    name: "mint",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function",
-  },
-  {
-    inputs: [
-      {
+        indexed: true,
         internalType: "address",
         name: "owner",
         type: "address",
       },
       {
+        indexed: true,
         internalType: "address",
-        name: "spender",
+        name: "operator",
         type: "address",
       },
       {
-        internalType: "uint256",
-        name: "value",
-        type: "uint256",
-      },
-      {
-        internalType: "uint256",
-        name: "deadline",
-        type: "uint256",
-      },
-      {
-        internalType: "uint8",
-        name: "v",
-        type: "uint8",
-      },
-      {
-        internalType: "bytes32",
-        name: "r",
-        type: "bytes32",
-      },
-      {
-        internalType: "bytes32",
-        name: "s",
-        type: "bytes32",
+        indexed: false,
+        internalType: "bool",
+        name: "approved",
+        type: "bool",
       },
     ],
-    name: "permit",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function",
+    name: "ApprovalForAll",
+    type: "event",
   },
   {
     anonymous: false,
     inputs: [
       {
-        indexed: true,
-        internalType: "address",
-        name: "seller",
-        type: "address",
-      },
-      {
-        indexed: true,
-        internalType: "address",
-        name: "buyer",
-        type: "address",
-      },
-      {
         indexed: false,
         internalType: "uint256",
-        name: "amount",
+        name: "_fromTokenId",
         type: "uint256",
       },
       {
         indexed: false,
         internalType: "uint256",
-        name: "qt",
+        name: "_toTokenId",
         type: "uint256",
       },
     ],
-    name: "Purchased",
+    name: "BatchMetadataUpdate",
     type: "event",
   },
   {
+    anonymous: false,
     inputs: [
+      {
+        indexed: false,
+        internalType: "uint256",
+        name: "_tokenId",
+        type: "uint256",
+      },
+    ],
+    name: "MetadataUpdate",
+    type: "event",
+  },
+  {
+    inputs: [],
+    name: "mintNFT",
+    outputs: [
+      {
+        internalType: "uint256",
+        name: "",
+        type: "uint256",
+      },
+    ],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "from",
+        type: "address",
+      },
       {
         internalType: "address",
         name: "to",
@@ -422,18 +342,58 @@ export const ABI: Abi = [
       },
       {
         internalType: "uint256",
-        name: "value",
+        name: "tokenId",
         type: "uint256",
       },
     ],
-    name: "transfer",
-    outputs: [
+    name: "safeTransferFrom",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "from",
+        type: "address",
+      },
+      {
+        internalType: "address",
+        name: "to",
+        type: "address",
+      },
+      {
+        internalType: "uint256",
+        name: "tokenId",
+        type: "uint256",
+      },
+      {
+        internalType: "bytes",
+        name: "data",
+        type: "bytes",
+      },
+    ],
+    name: "safeTransferFrom",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "operator",
+        type: "address",
+      },
       {
         internalType: "bool",
-        name: "",
+        name: "approved",
         type: "bool",
       },
     ],
+    name: "setApprovalForAll",
+    outputs: [],
     stateMutability: "nonpayable",
     type: "function",
   },
@@ -453,9 +413,9 @@ export const ABI: Abi = [
         type: "address",
       },
       {
-        indexed: false,
+        indexed: true,
         internalType: "uint256",
-        name: "value",
+        name: "tokenId",
         type: "uint256",
       },
     ],
@@ -476,40 +436,11 @@ export const ABI: Abi = [
       },
       {
         internalType: "uint256",
-        name: "value",
+        name: "tokenId",
         type: "uint256",
       },
     ],
     name: "transferFrom",
-    outputs: [
-      {
-        internalType: "bool",
-        name: "",
-        type: "bool",
-      },
-    ],
-    stateMutability: "nonpayable",
-    type: "function",
-  },
-  {
-    inputs: [
-      {
-        internalType: "address",
-        name: "seller",
-        type: "address",
-      },
-      {
-        internalType: "uint256",
-        name: "amount",
-        type: "uint256",
-      },
-      {
-        internalType: "uint256",
-        name: "qt",
-        type: "uint256",
-      },
-    ],
-    name: "trf",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",
@@ -519,30 +450,6 @@ export const ABI: Abi = [
       {
         internalType: "address",
         name: "owner",
-        type: "address",
-      },
-      {
-        internalType: "address",
-        name: "spender",
-        type: "address",
-      },
-    ],
-    name: "allowance",
-    outputs: [
-      {
-        internalType: "uint256",
-        name: "",
-        type: "uint256",
-      },
-    ],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [
-      {
-        internalType: "address",
-        name: "account",
         type: "address",
       },
     ],
@@ -559,81 +466,55 @@ export const ABI: Abi = [
   },
   {
     inputs: [],
-    name: "decimals",
+    name: "baseTokenURI",
     outputs: [
       {
-        internalType: "uint8",
+        internalType: "string",
         name: "",
-        type: "uint8",
+        type: "string",
       },
     ],
     stateMutability: "view",
     type: "function",
   },
   {
-    inputs: [],
-    name: "DOMAIN_SEPARATOR",
-    outputs: [
-      {
-        internalType: "bytes32",
-        name: "",
-        type: "bytes32",
-      },
-    ],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
-    name: "eip712Domain",
-    outputs: [
-      {
-        internalType: "bytes1",
-        name: "fields",
-        type: "bytes1",
-      },
-      {
-        internalType: "string",
-        name: "name",
-        type: "string",
-      },
-      {
-        internalType: "string",
-        name: "version",
-        type: "string",
-      },
+    inputs: [
       {
         internalType: "uint256",
-        name: "chainId",
+        name: "tokenId",
         type: "uint256",
       },
+    ],
+    name: "getApproved",
+    outputs: [
       {
         internalType: "address",
-        name: "verifyingContract",
+        name: "",
+        type: "address",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "owner",
         type: "address",
       },
       {
-        internalType: "bytes32",
-        name: "salt",
-        type: "bytes32",
-      },
-      {
-        internalType: "uint256[]",
-        name: "extensions",
-        type: "uint256[]",
+        internalType: "address",
+        name: "operator",
+        type: "address",
       },
     ],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
-    name: "MAX_MINT",
+    name: "isApprovedForAll",
     outputs: [
       {
-        internalType: "uint256",
+        internalType: "bool",
         name: "",
-        type: "uint256",
+        type: "bool",
       },
     ],
     stateMutability: "view",
@@ -655,17 +536,36 @@ export const ABI: Abi = [
   {
     inputs: [
       {
+        internalType: "uint256",
+        name: "tokenId",
+        type: "uint256",
+      },
+    ],
+    name: "ownerOf",
+    outputs: [
+      {
         internalType: "address",
-        name: "owner",
+        name: "",
         type: "address",
       },
     ],
-    name: "nonces",
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "bytes4",
+        name: "interfaceId",
+        type: "bytes4",
+      },
+    ],
+    name: "supportsInterface",
     outputs: [
       {
-        internalType: "uint256",
+        internalType: "bool",
         name: "",
-        type: "uint256",
+        type: "bool",
       },
     ],
     stateMutability: "view",
@@ -685,13 +585,19 @@ export const ABI: Abi = [
     type: "function",
   },
   {
-    inputs: [],
-    name: "totalSupply",
-    outputs: [
+    inputs: [
       {
         internalType: "uint256",
-        name: "",
+        name: "tokenId",
         type: "uint256",
+      },
+    ],
+    name: "tokenURI",
+    outputs: [
+      {
+        internalType: "string",
+        name: "",
+        type: "string",
       },
     ],
     stateMutability: "view",
@@ -699,5 +605,5 @@ export const ABI: Abi = [
   },
 ];
 
-export const contract = "0x0698fa627aBb301CF3AF5CF15F4D1e048317D853";
+export const contract = "0xf8dB9d751088FAb0f7a57b973b5289A5fDA8dB24";
 export const myAddress = "0x4CbEe7aD42d33e9D3B41e8b6FAcA2f6f173C8A94";

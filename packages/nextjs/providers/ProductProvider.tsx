@@ -2,8 +2,10 @@ import { PropsWithChildren, createContext, useContext, useEffect, useMemo, useSt
 import { useParams } from "next/navigation";
 import { UseMutationResult, UseQueryResult, useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "~~/components/ScaffoldEthAppWithProviders";
-import { ITransactionSchema } from "~~/model/transaction";
+import { APP_URL } from "~~/constants";
+import type { TransactionConfig } from "~~/model/transaction";
 import { getFrameById } from "~~/services/frames";
+import { createTx, getTxById, updateTx } from "~~/services/tx";
 import { Frame, Intent, InternalFrameJSON, Journey } from "~~/types/commontypes";
 
 interface IProductJourney {
@@ -23,12 +25,13 @@ interface IProductJourney {
   htmlToImage: UseMutationResult<{ image: string }, Error, { html: string }>;
   frames: string[] | undefined;
   buttons: Intent[] | undefined;
+  frameMetadata: UseQueryResult<any, Error>;
   textInput: Intent | undefined;
-  frameTxConfig: ITransactionSchema | null;
-  setFrameTxConfig: React.Dispatch<React.SetStateAction<ITransactionSchema | null>>;
-  createTxConfig: UseMutationResult<ITransactionSchema, Error, Omit<ITransactionSchema, "_id">>;
-  getTxConfig: UseQueryResult<ITransactionSchema, Error>;
-  updateTxConfig: UseMutationResult<ITransactionSchema, Error, ITransactionSchema>;
+  frameTxConfig: Partial<TransactionConfig> | null;
+  setFrameTxConfig: React.Dispatch<React.SetStateAction<Partial<TransactionConfig> | null>>;
+  createTxConfig: UseMutationResult<TransactionConfig, Error, TransactionConfig>;
+  getTxConfig: UseQueryResult<TransactionConfig | null, Error>;
+  updateTxConfig: UseMutationResult<TransactionConfig, Error, TransactionConfig>;
 }
 
 const ProductJourney = createContext<IProductJourney | null>(null);
@@ -42,7 +45,7 @@ const useProduct = () => {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [currentFrameId, setCurrentFrameId] = useState<string | null>(null);
   const [currentFrame, setCurrentFrame] = useState<InternalFrameJSON | null>(null);
-  const [frameTxConfig, setFrameTxConfig] = useState<ITransactionSchema | null>(null);
+  const [frameTxConfig, setFrameTxConfig] = useState<Partial<TransactionConfig> | null>(null);
   const productQuery = useQuery({
     queryKey: ["product", productID],
     queryFn: async () => {
@@ -52,6 +55,7 @@ const useProduct = () => {
       }
       return response.json();
     },
+    enabled: !!productID,
   });
 
   const updateProduct = useMutation({
@@ -114,56 +118,24 @@ const useProduct = () => {
     },
   });
 
-  const createTxConfig = useMutation({
-    mutationFn: async (txConfig: Omit<ITransactionSchema, "_id">) => {
-      const response = await fetch(`/api/transactions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(txConfig),
-      });
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      const data = await response.json();
-      return data;
-    },
-    onSettled: data => {
-      setFrameTxConfig(data);
-    },
-  });
-
   const getTxConfig = useQuery({
-    queryKey: ["txConfig", frameTxConfig?._id],
-    queryFn: async () => {
-      const response = await fetch(`/api/transactions/${currentFrameId}`);
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      return response.json();
-    },
+    queryKey: ["txConfig", currentFrameId],
+    queryFn: () => getTxById(currentFrameId),
+    enabled:
+      !!currentFrameId &&
+      !!currentFrame?.intents.some(intent => intent.type === "Button.Transaction" && !!intent.props.target),
   });
 
-  const updateTxConfig = useMutation({
-    mutationFn: async (txConfig: ITransactionSchema) => {
-      const response = await fetch(`/api/transactions/${currentFrameId}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(txConfig),
-      });
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      const data = await response.json();
-      return data;
-    },
-    onSettled: data => {
-      setFrameTxConfig(data);
-    },
-  });
+  useEffect(() => {
+    setFrameTxConfig(getTxConfig.data ?? null);
+  }, [currentFrameId, getTxConfig.data]);
+
+  const cacheTxConfig = (config: TransactionConfig) => {
+    queryClient.setQueryData(["txConfig", config.frameId], config);
+  };
+
+  const createTxConfig = useMutation({ mutationFn: createTx, onSuccess: cacheTxConfig });
+  const updateTxConfig = useMutation({ mutationFn: updateTx, onSuccess: cacheTxConfig });
 
   const saveFrame = useMutation({
     mutationFn: async (frame: Frame) => {
@@ -230,11 +202,27 @@ const useProduct = () => {
       return data;
     },
   });
+
   const frames = useMemo(() => {
     return journey?.frames;
   }, [journey]);
+
   const buttons = currentFrame?.intents.filter(intent => intent.type.includes("Button"));
   const textInput = currentFrame?.intents.find(intent => intent.type === "TextInput");
+
+  const frameMetadata = useQuery({
+    queryKey: ["frameMetadata", productID, currentFrameId],
+    queryFn: async () => {
+      console.log("Fetching Frame Metadata", `${APP_URL}/v1/frame/${productID}/${currentFrameId}`);
+      const response = await fetch(`${APP_URL}/v1/frame/${productID}/${currentFrameId}`);
+      if (!response.ok) {
+        throw new Error("Network response was not ok");
+      }
+      return response.json();
+    },
+    enabled: !!productID || !!currentFrameId,
+  });
+
   return {
     productID,
     productQuery,
@@ -253,6 +241,7 @@ const useProduct = () => {
     frames,
     buttons,
     textInput,
+    frameMetadata,
     frameTxConfig,
     setFrameTxConfig,
     createTxConfig,
