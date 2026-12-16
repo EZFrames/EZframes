@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from "mongoose";
 
-interface ITransactionSchema extends Document {
+export interface TransactionConfig {
   frameId: string;
   chainId: string;
   to: string;
@@ -12,6 +12,8 @@ interface ITransactionSchema extends Document {
   args: any;
   transactionType: string;
 }
+
+export interface ITransactionSchema extends Document, TransactionConfig {}
 
 const TransactionSchema: Schema<ITransactionSchema> = new Schema<ITransactionSchema>(
   {

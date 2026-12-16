@@ -3,7 +3,9 @@ import { useParams } from "next/navigation";
 import { UseMutationResult, UseQueryResult, useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "~~/components/ScaffoldEthAppWithProviders";
 import { APP_URL } from "~~/constants";
+import type { TransactionConfig } from "~~/model/transaction";
 import { getFrameById } from "~~/services/frames";
+import { createTx, getTxById, updateTx } from "~~/services/tx";
 import { Frame, Intent, InternalFrameJSON, Journey } from "~~/types/commontypes";
 
 interface IProductJourney {
@@ -25,6 +27,11 @@ interface IProductJourney {
   buttons: Intent[] | undefined;
   frameMetadata: UseQueryResult<any, Error>;
   textInput: Intent | undefined;
+  frameTxConfig: Partial<TransactionConfig> | null;
+  setFrameTxConfig: React.Dispatch<React.SetStateAction<Partial<TransactionConfig> | null>>;
+  createTxConfig: UseMutationResult<TransactionConfig, Error, TransactionConfig>;
+  getTxConfig: UseQueryResult<TransactionConfig | null, Error>;
+  updateTxConfig: UseMutationResult<TransactionConfig, Error, TransactionConfig>;
 }
 
 const ProductJourney = createContext<IProductJourney | null>(null);
@@ -38,7 +45,7 @@ const useProduct = () => {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [currentFrameId, setCurrentFrameId] = useState<string | null>(null);
   const [currentFrame, setCurrentFrame] = useState<InternalFrameJSON | null>(null);
-
+  const [frameTxConfig, setFrameTxConfig] = useState<Partial<TransactionConfig> | null>(null);
   const productQuery = useQuery({
     queryKey: ["product", productID],
     queryFn: async () => {
@@ -110,6 +117,25 @@ const useProduct = () => {
       queryClient.invalidateQueries({ queryKey: ["frames"] });
     },
   });
+
+  const getTxConfig = useQuery({
+    queryKey: ["txConfig", currentFrameId],
+    queryFn: () => getTxById(currentFrameId),
+    enabled:
+      !!currentFrameId &&
+      !!currentFrame?.intents.some(intent => intent.type === "Button.Transaction" && !!intent.props.target),
+  });
+
+  useEffect(() => {
+    setFrameTxConfig(getTxConfig.data ?? null);
+  }, [currentFrameId, getTxConfig.data]);
+
+  const cacheTxConfig = (config: TransactionConfig) => {
+    queryClient.setQueryData(["txConfig", config.frameId], config);
+  };
+
+  const createTxConfig = useMutation({ mutationFn: createTx, onSuccess: cacheTxConfig });
+  const updateTxConfig = useMutation({ mutationFn: updateTx, onSuccess: cacheTxConfig });
 
   const saveFrame = useMutation({
     mutationFn: async (frame: Frame) => {
@@ -216,6 +242,11 @@ const useProduct = () => {
     buttons,
     textInput,
     frameMetadata,
+    frameTxConfig,
+    setFrameTxConfig,
+    createTxConfig,
+    getTxConfig,
+    updateTxConfig,
   };
 };
 

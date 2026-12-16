@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import CustomButton from "./Button/CustomButton";
+import { Editor } from "@monaco-editor/react";
 import { MenuItem, Select, TextField } from "@mui/material";
 import { APP_URL } from "~~/constants";
 import { useProductJourney } from "~~/providers/ProductProvider";
-import { getFrameById, removeUrl } from "~~/services/frames";
+import { getFrameById, removeTxUrl, removeUrl } from "~~/services/frames";
 import { Frame, Intent } from "~~/types/commontypes";
 
 interface ButtonEditorProps {
@@ -12,25 +13,24 @@ interface ButtonEditorProps {
   onDelete: () => void;
 }
 
-// const chainIds = {
-//   Ethereum: "eip155:1",
-//   Arbitrum: "eip155:42161",
-//   Base: "eip155:8453",
-//   Degen: "eip155:666666666",
-//   Gnosis: "eip155:100",
-//   Optimism: "eip155:10",
-//   Zora: "eip155:7777777",
-//   Polygon: "eip155:137",
-//   Sepolia: "eip155:11155111", // Ethereum Sepolia Testnet
-//   ArbitrumSepolia: "eip155:421614", // Arbitrum Sepolia Testnet
-//   BaseSepolia: "eip155:84532", // Base Sepolia Testnet
-//   OptimismSepolia: "eip155:11155420", // Optimism Sepolia Testnet
-// };
-//
+const chainIds = {
+  Ethereum: "eip155:1",
+  Arbitrum: "eip155:42161",
+  Base: "eip155:8453",
+  Degen: "eip155:666666666",
+  Gnosis: "eip155:100",
+  Optimism: "eip155:10",
+  Zora: "eip155:7777777",
+  Polygon: "eip155:137",
+  Sepolia: "eip155:11155111", // Ethereum Sepolia Testnet
+  ArbitrumSepolia: "eip155:421614", // Arbitrum Sepolia Testnet
+  BaseSepolia: "eip155:84532", // Base Sepolia Testnet
+  OptimismSepolia: "eip155:11155420", // Optimism Sepolia Testnet
+};
+
 const ButtonEditor = ({ button, onSave, onDelete }: ButtonEditorProps) => {
-  const { frames: dbFrames, frame, productID } = useProductJourney();
+  const { frames: dbFrames, frame, productID, frameTxConfig, setFrameTxConfig } = useProductJourney();
   const [frames, setFrames] = useState<Frame[] | undefined>();
-  // const [frameTxConfig, setFrameTxConfig] = useState<object | undefined>();
   useEffect(() => {
     if (dbFrames) {
       Promise.all(dbFrames.map(frame => getFrameById(frame)))
@@ -148,17 +148,17 @@ const ButtonEditor = ({ button, onSave, onDelete }: ButtonEditorProps) => {
           />
         </>
       )}
-      {button.type === "Button.Transaction" && (
+      {button.type === "Button.Transaction" && process.env.NODE_ENV !== "development" && <span>Coming soon!!</span>}
+      {button.type === "Button.Transaction" && process.env.NODE_ENV === "development" && (
         <>
+          <p>
+            Development preview. These settings are temporary. Transactions still use a fixed network and recipient.
+          </p>
           <label htmlFor="buttonTx" className="block text-sm font-medium text-gray-700 mb-1">
-            Coming soon!!
-          </label>
-          {/*
-<label htmlFor="buttonTx" className="block text-sm font-medium text-gray-700 mb-1">
             Tx Target
           </label>
           <Select
-            id="post"
+            id="buttonTx"
             size="small"
             value={removeTxUrl(button.props.target as string, productID, frame?._id)}
             variant="outlined"
@@ -175,7 +175,7 @@ const ButtonEditor = ({ button, onSave, onDelete }: ButtonEditorProps) => {
             <MenuItem value="send-contract">Contract interaction</MenuItem>
             <MenuItem value="send-ether">P2P transfer</MenuItem>
           </Select>
-          <label htmlFor="buttonTx" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="post" className="block text-sm font-medium text-gray-700 mb-1">
             Tx Success
           </label>
           <Select
@@ -199,7 +199,7 @@ const ButtonEditor = ({ button, onSave, onDelete }: ButtonEditorProps) => {
                 ),
             )}
           </Select>
-          {button.props.target?.includes("send-ether") && (
+          {button.props.target?.match(/\/send-(ether|contract)$/) && (
             <>
               <label htmlFor="chainId" className="block text-sm font-medium text-gray-700 mb-1">
                 Chain ID
@@ -207,7 +207,7 @@ const ButtonEditor = ({ button, onSave, onDelete }: ButtonEditorProps) => {
               <Select
                 id="chainId"
                 size="small"
-                value=""
+                value={frameTxConfig?.chainId ?? ""}
                 variant="outlined"
                 onChange={e => {
                   setFrameTxConfig({ ...frameTxConfig, chainId: e.target.value });
@@ -220,85 +220,70 @@ const ButtonEditor = ({ button, onSave, onDelete }: ButtonEditorProps) => {
                 ))}
               </Select>
               <label htmlFor="toAddress" className="block text-sm font-medium text-gray-700 mb-1">
-                To Address
+                {button.props.target.endsWith("/send-contract") ? "Contract Address" : "To Address"}
               </label>
               <TextField
                 id="toAddress"
                 size="small"
-                value=""
+                value={frameTxConfig?.to ?? ""}
                 onChange={e => {
-                  setFrameTxConfig({ ...frameTxConfig, toAddress: e.target.value });
+                  setFrameTxConfig({ ...frameTxConfig, to: e.target.value });
                 }}
               />
+            </>
+          )}
+          {button.props.target?.endsWith("/send-ether") && (
+            <>
               <label htmlFor="value" className="block text-sm font-medium text-gray-700 mb-1">
                 Value
               </label>
               <TextField
                 id="value"
                 size="small"
-                value=""
+                value={frameTxConfig?.value ?? ""}
                 onChange={e => {
                   setFrameTxConfig({ ...frameTxConfig, value: e.target.value });
                 }}
               />
             </>
           )}
-          {button.props.target?.includes("send-contract") && (
+          {button.props.target?.endsWith("/send-contract") && (
             <>
-              <label htmlFor="chainId" className="block text-sm font-medium text-gray-700 mb-1">
-                Chain ID
-              </label>
-              <Select
-                id="chainId"
-                size="small"
-                value=""
-                variant="outlined"
-                onChange={e => {
-                  setFrameTxConfig({ ...frameTxConfig, chainId: e.target.value });
-                }}
-              >
-                {Object.entries(chainIds).map(([chainName, chainId], index) => (
-                  <MenuItem key={index} value={chainId}>
-                    {chainName}
-                  </MenuItem>
-                ))}
-              </Select>
-              <label htmlFor="toAddress" className="block text-sm font-medium text-gray-700 mb-1">
-                To Address
-              </label>
-              <TextField
-                id="toAddress"
-                size="small"
-                value=""
-                onChange={e => {
-                  setFrameTxConfig({ ...frameTxConfig, toAddress: e.target.value });
-                }}
-              />
-              <label htmlFor="value" className="block text-sm font-medium text-gray-700 mb-1">
-                Contract Address (fetch ABI)
-              </label>
-              <TextField
-                id="value"
-                size="small"
-                value=""
-                onChange={e => {
-                  setFrameTxConfig({ ...frameTxConfig, contractAddress: e.target.value });
-                }}
-              />
               <label htmlFor="functionName" className="block text-sm font-medium text-gray-700 mb-1">
                 Function Name
               </label>
               <TextField
                 id="functionName"
                 size="small"
-                value=""
+                value={frameTxConfig?.functionName ?? ""}
                 onChange={e => {
                   setFrameTxConfig({ ...frameTxConfig, functionName: e.target.value });
                 }}
               />
+              {(["abi", "args"] as const).map(field => (
+                <div key={field}>
+                  <span className="block text-sm font-medium text-gray-700 mb-1">
+                    {field === "abi" ? "ABI" : "Args"}
+                  </span>
+                  <Editor
+                    theme="vs-dark"
+                    height="140px"
+                    language="json"
+                    value={JSON.stringify(frameTxConfig?.[field], null, 2) ?? ""}
+                    onChange={value => {
+                      try {
+                        const parsed = value ? JSON.parse(value) : undefined;
+                        setFrameTxConfig({ ...frameTxConfig, [field]: parsed });
+                      } catch {
+                        // Monaco displays syntax errors while the JSON is incomplete.
+                      }
+                    }}
+                    options={{ minimap: { enabled: false }, fontSize: 14, padding: { top: 8 } }}
+                  />
+                </div>
+              ))}
             </>
           )}
-         */}
         </>
       )}
       {/* @ts-ignore */}

@@ -126,7 +126,7 @@ app.transaction("/:journeyId/:frameId/send-ether", async c => {
   return c.send({
     chainId: "eip155:10",
     to: "0xd2135CfB216b74109775236E36d4b433F1DF507B",
-    value: parseEther("1"),
+    value: parseEther(c.frameData?.inputText?.trim() || "1"),
   });
 });
 
